@@ -23,6 +23,11 @@ export function AppShell() {
       history.replaceState(null, "", window.location.pathname + window.location.search)
     }
     setActiveTab(tabId)
+    window.scrollTo({ top: 0 })
+    requestAnimationFrame(() => {
+      const heading = document.querySelector<HTMLElement>('[data-page-heading="true"]')
+      heading?.focus({ preventScroll: true })
+    })
   }
 
   return (
@@ -33,7 +38,7 @@ export function AppShell() {
           {/* Left: Distinct Brand Mark & Identity */}
           <button
             onClick={() => handleNavTab("workbench")}
-            className="flex items-center gap-3 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-md py-1 transition-opacity hover:opacity-85 cursor-pointer shrink-0"
+            className="flex items-center gap-3 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground rounded-md py-1 transition-opacity hover:opacity-85 cursor-pointer shrink-0"
             title="Go to Home / Workbench"
           >
             {/* Geometric Token Icon */}
@@ -66,7 +71,7 @@ export function AppShell() {
                   type="button"
                   onClick={() => handleNavTab(item.id)}
                   aria-current={isActive ? "page" : undefined}
-                  className={`text-[13px] tracking-tight transition-colors cursor-pointer rounded-sm py-0.5 px-1 -mx-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  className={`text-[13px] tracking-tight transition-colors cursor-pointer rounded-sm py-0.5 px-1 -mx-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground ${
                     isActive
                       ? "text-foreground font-semibold"
                       : "text-muted-foreground hover:text-foreground"
@@ -84,7 +89,7 @@ export function AppShell() {
             <button
               type="button"
               onClick={toggleTheme}
-              className="rounded-full p-2 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="rounded-full p-2 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
               title={`Switch to ${theme === "dark" ? "Light" : "Dark"} Mode`}
               aria-label={theme === "dark" ? "Zu hellem Farbmodus wechseln" : "Zu dunklem Farbmodus wechseln"}
             >
@@ -96,7 +101,7 @@ export function AppShell() {
               href="https://www.linkedin.com/in/akeimux/"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
               title="LinkedIn Profile"
               aria-label="LinkedIn Profil von Andreas Keim"
             >
@@ -110,7 +115,7 @@ export function AppShell() {
               href="https://github.com/andreas-keim/agentic-design-system-playground"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
               title="GitHub Repository"
               aria-label="GitHub Repository des Playgrounds"
             >
@@ -134,7 +139,7 @@ export function AppShell() {
                 type="button"
                 onClick={() => handleNavTab(item.id)}
                 aria-current={isActive ? "page" : undefined}
-                className={`shrink-0 text-xs tracking-tight transition-all cursor-pointer py-1.5 px-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                className={`shrink-0 text-xs tracking-tight transition-all cursor-pointer py-1.5 px-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground ${
                   isActive
                     ? "bg-foreground text-background font-semibold shadow-xs"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/60"

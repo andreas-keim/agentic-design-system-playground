@@ -3,6 +3,21 @@ import React, { createContext, useContext, useEffect, useState } from "react"
 export type ShowcaseTab = "workbench" | "agentic-lab" | "ax-patterns" | "tokens" | "specs"
 export type ThemeMode = "light" | "dark"
 
+const VALID_TABS: readonly ShowcaseTab[] = [
+  "workbench",
+  "agentic-lab",
+  "ax-patterns",
+  "tokens",
+  "specs",
+]
+
+function readTabFromUrl(): ShowcaseTab {
+  if (typeof window === "undefined") return "workbench"
+  const param = new URLSearchParams(window.location.search).get("tab") as ShowcaseTab | null
+  if (param && VALID_TABS.includes(param)) return param
+  return "workbench"
+}
+
 interface ShowcaseContextValue {
   activeTab: ShowcaseTab
   setActiveTab: (tab: ShowcaseTab) => void
@@ -14,7 +29,7 @@ interface ShowcaseContextValue {
 const ShowcaseContext = createContext<ShowcaseContextValue | undefined>(undefined)
 
 export function ShowcaseProvider({ children }: { children: React.ReactNode }) {
-  const [activeTab, setActiveTab] = useState<ShowcaseTab>("workbench")
+  const [activeTab, setActiveTabState] = useState<ShowcaseTab>(readTabFromUrl)
 
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window !== "undefined") {
@@ -24,6 +39,29 @@ export function ShowcaseProvider({ children }: { children: React.ReactNode }) {
     }
     return "dark"
   })
+
+  function setActiveTab(tab: ShowcaseTab) {
+    setActiveTabState(tab)
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href)
+      if (tab === "workbench") {
+        url.searchParams.delete("tab")
+      } else {
+        url.searchParams.set("tab", tab)
+      }
+      if (url.toString() !== window.location.href) {
+        history.pushState({ tab }, "", url.toString())
+      }
+    }
+  }
+
+  useEffect(() => {
+    function handlePopState() {
+      setActiveTabState(readTabFromUrl())
+    }
+    window.addEventListener("popstate", handlePopState)
+    return () => window.removeEventListener("popstate", handlePopState)
+  }, [])
 
   useEffect(() => {
     const root = document.documentElement

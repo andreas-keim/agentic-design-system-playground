@@ -1,12 +1,12 @@
 import { Popover } from "@base-ui/react/popover"
-import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react"
+import { AlertTriangle, CheckCircle2, HelpCircle, XCircle } from "lucide-react"
 import { useState } from "react"
 import { Button } from "../ui/button"
 
-export type ConfidenceZone = "high" | "medium" | "low"
+export type ConfidenceZone = "high" | "medium" | "low" | "unknown"
 
 export interface ConfidenceBadgeProps {
-  /** Normalized confidence score between 0 and 1 (or 0..100 if > 1). */
+  /** Normalized confidence score in the range 0..1. Non-finite values render as "unknown". */
   score: number
   /** Local feature attribution explaining why this confidence zone applies. */
   reason: string
@@ -18,15 +18,34 @@ export interface ConfidenceBadgeProps {
   label?: string
 }
 
+function formatPercent(normalized: number, zone: ConfidenceZone): string {
+  const raw = normalized * 100
+  const rounded = Math.round(raw)
+  const crossesLowBoundary =
+    (zone === "low" && rounded >= 60) || (zone === "medium" && rounded < 60)
+  const crossesHighBoundary =
+    (zone === "medium" && rounded > 90) || (zone === "high" && rounded <= 90)
+
+  if (crossesLowBoundary || crossesHighBoundary) {
+    return `${raw.toFixed(1).replace(".", ",")} %`
+  }
+  return `${rounded} %`
+}
+
 function resolveConfidenceZone(score: number): {
   zone: ConfidenceZone
-  percent: number
+  percentDisplay: string
 } {
-  const normalized = score > 1 ? Math.min(100, Math.max(0, score)) / 100 : Math.min(1, Math.max(0, score))
-  const percent = Math.round(normalized * 100)
-  if (normalized > 0.9) return { zone: "high", percent }
-  if (normalized >= 0.6) return { zone: "medium", percent }
-  return { zone: "low", percent }
+  if (!Number.isFinite(score)) {
+    return { zone: "unknown", percentDisplay: "Unbekannt" }
+  }
+  const normalized = Math.min(1, Math.max(0, score))
+  const zone: ConfidenceZone =
+    normalized > 0.9 ? "high" : normalized >= 0.6 ? "medium" : "low"
+  return {
+    zone,
+    percentDisplay: formatPercent(normalized, zone),
+  }
 }
 
 const ZONE_CONFIG: Record<
@@ -42,23 +61,33 @@ const ZONE_CONFIG: Record<
   high: {
     defaultLabel: "Geprüft",
     actionHint: "Hohe Konfidenz (> 90 %): Datensatz ist verifiziert, Übernahme mit einem Klick.",
-    badgeClass: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15",
-    dotClass: "text-emerald-600 dark:text-emerald-400",
+    badgeClass:
+      "border-[var(--color-feedback-success)]/35 bg-[var(--color-feedback-success)]/10 text-[var(--color-feedback-success)] dark:text-emerald-300 hover:bg-[var(--color-feedback-success)]/15",
+    dotClass: "text-[var(--color-feedback-success)] dark:text-emerald-400",
     Icon: CheckCircle2,
   },
   medium: {
     defaultLabel: "Prüfung empfohlen",
     actionHint: "Mittlere Konfidenz (60–90 %): Einzelne Felder weichen ab und sollten geprüft werden.",
-    badgeClass: "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15",
-    dotClass: "text-amber-600 dark:text-amber-400",
+    badgeClass:
+      "border-[var(--color-feedback-warning)]/40 bg-[var(--color-feedback-warning)]/10 text-[var(--color-feedback-warning)] dark:text-amber-300 hover:bg-[var(--color-feedback-warning)]/15",
+    dotClass: "text-[var(--color-feedback-warning)] dark:text-amber-400",
     Icon: AlertTriangle,
   },
   low: {
     defaultLabel: "Manuell erfassen",
     actionHint: "Niedrige Konfidenz (< 60 %): Zu viele Unschärfen. Der Agent schlägt keinen Wert vor.",
-    badgeClass: "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/15",
-    dotClass: "text-red-600 dark:text-red-400",
+    badgeClass:
+      "border-[var(--color-feedback-error)]/35 bg-[var(--color-feedback-error)]/10 text-[var(--color-feedback-error)] dark:text-red-300 hover:bg-[var(--color-feedback-error)]/15",
+    dotClass: "text-[var(--color-feedback-error)] dark:text-red-400",
     Icon: XCircle,
+  },
+  unknown: {
+    defaultLabel: "Unbekannt",
+    actionHint: "Konfidenzwert nicht verfügbar oder ungültig. Bitte manuell prüfen.",
+    badgeClass: "border-border bg-muted/60 text-foreground hover:bg-muted",
+    dotClass: "text-muted-foreground",
+    Icon: HelpCircle,
   },
 }
 
@@ -70,10 +99,11 @@ export function ConfidenceBadge({
   label,
 }: ConfidenceBadgeProps) {
   const [open, setOpen] = useState(false)
-  const { zone, percent } = resolveConfidenceZone(score)
+  const { zone, percentDisplay } = resolveConfidenceZone(score)
   const config = ZONE_CONFIG[zone]
   const Icon = config.Icon
   const displayLabel = label ?? config.defaultLabel
+  const ariaConfidence = zone === "unknown" ? "Konfidenz unbekannt" : `${percentDisplay} Konfidenz`
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -84,7 +114,7 @@ export function ConfidenceBadge({
             variant="outline"
             lang="de"
             className={`gap-1.5 rounded-full font-[var(--font-weight-medium)] ${config.badgeClass}`}
-            aria-label={`${displayLabel} (${percent} % Konfidenz) – Begründung anzeigen`}
+            aria-label={`${displayLabel} (${ariaConfidence}) – Begründung anzeigen`}
           />
         }
       >
@@ -102,7 +132,7 @@ export function ConfidenceBadge({
               <Popover.Title className="font-[var(--font-weight-bold)] text-foreground">
                 Handlungszone: {displayLabel}
               </Popover.Title>
-              <span className="font-mono text-xs text-muted-foreground">{percent} %</span>
+              <span className="font-mono text-xs text-muted-foreground">{percentDisplay}</span>
             </div>
 
             <p className="text-xs text-muted-foreground leading-relaxed">{config.actionHint}</p>

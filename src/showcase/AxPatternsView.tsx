@@ -19,8 +19,11 @@ import {
   type Surface,
 } from "@/lib/governance/fmea-guardrails"
 import { createWorkbenchStore } from "@/lib/governance/workbench-surface"
+import { resolveTokenValue } from "@/lib/tokens/resolve-dtcg"
 import rawTokens from "@/tokens/tokens.json"
 import { PageHeader } from "./PageHeader"
+
+const TARGET_EMAIL = "max.mustermann@lieferant.de"
 
 const INITIAL_SURFACE: Surface = {
   id: "crm-contacts",
@@ -56,6 +59,10 @@ export function AxPatternsView() {
   const [surface, setSurface] = useState<Surface>(INITIAL_SURFACE)
   const [stagedProposal, setStagedProposal] = useState<Stage | null>(null)
   const [approvalStatus, setApprovalStatus] = useState<string>("Bereit für Vorschlag")
+  const [isStaging, setIsStaging] = useState(false)
+  const stagingInFlightRef = useRef(false)
+  const stagingRequestIdRef = useRef(0)
+  const reviewTriggerRef = useRef<HTMLButtonElement>(null)
 
   // Pattern 2: ConfidenceBadge interactive slider state
   const [sliderScore, setSliderScore] = useState<number>(82)
@@ -64,6 +71,7 @@ export function AxPatternsView() {
   const [toolSteps, setToolSteps] = useState<ToolCallStep[]>(INITIAL_TOOL_STEPS)
   const [isPipelineRunning, setIsPipelineRunning] = useState(false)
   const pipelineTimers = useRef<number[]>([])
+  const startPipelineButtonRef = useRef<HTMLButtonElement>(null)
 
   // Pattern 4: SourceAttributionBadge demo state
   const [agentFieldText, setAgentFieldText] = useState<string>("DE 294 817 302 (extrahiert)")
@@ -76,23 +84,54 @@ export function AxPatternsView() {
     pipelineTimers.current = []
   }
 
-  useEffect(() => clearPipelineTimers, [])
+  useEffect(() => {
+    return () => {
+      clearPipelineTimers()
+      stagingRequestIdRef.current += 1
+    }
+  }, [])
+
+  const currentEmail = surface.components[0]?.props.email ?? "max@alt.de"
+  const isAtTargetValue = currentEmail === TARGET_EMAIL
+
+  function restoreReviewTriggerFocus() {
+    requestAnimationFrame(() => {
+      reviewTriggerRef.current?.focus()
+    })
+  }
 
   async function openApprovalDemo() {
-    const nextStage = await stageChanges(
-      surface,
-      [
-        {
-          componentId: "contact-max",
-          field: "email",
-          before: surface.components[0]?.props.email ?? "max@alt.de",
-          after: "max.mustermann@lieferant.de",
-        },
-      ],
-      CONTACT_POLICY,
-    )
-    setStagedProposal(nextStage)
-    setApprovalStatus("Entwurf wartet auf Freigabe")
+    if (stagingInFlightRef.current || stagedProposal !== null || isAtTargetValue) return
+    stagingInFlightRef.current = true
+    setIsStaging(true)
+    const requestId = ++stagingRequestIdRef.current
+
+    try {
+      const nextStage = await stageChanges(
+        surface,
+        [
+          {
+            componentId: "contact-max",
+            field: "email",
+            before: currentEmail,
+            after: TARGET_EMAIL,
+          },
+        ],
+        CONTACT_POLICY,
+      )
+      if (requestId !== stagingRequestIdRef.current) return
+      setStagedProposal(nextStage)
+      setApprovalStatus("Entwurf wartet auf Freigabe")
+    } catch (error) {
+      if (requestId !== stagingRequestIdRef.current) return
+      const message = error instanceof Error ? error.message : "Vorschlag konnte nicht erstellt werden."
+      setApprovalStatus(`Staging fehlgeschlagen: ${message}`)
+    } finally {
+      if (requestId === stagingRequestIdRef.current) {
+        stagingInFlightRef.current = false
+        setIsStaging(false)
+      }
+    }
   }
 
   async function handleCommitProposal(stage: Stage, approvedDigest: string) {
@@ -101,11 +140,16 @@ export function AxPatternsView() {
     setSurface(updated)
     setStagedProposal(null)
     setApprovalStatus(`Übernommen (Version ${updated.version})`)
+    restoreReviewTriggerFocus()
   }
 
   function handleRejectProposal() {
+    stagingRequestIdRef.current += 1
+    stagingInFlightRef.current = false
+    setIsStaging(false)
     setStagedProposal(null)
     setApprovalStatus("Verworfen — alter Stand bleibt aktiv")
+    restoreReviewTriggerFocus()
   }
 
   function startToolPipeline() {
@@ -175,20 +219,22 @@ export function AxPatternsView() {
 
   const primaryToken = rawTokens.color.background.primary.default
   const destructiveTextToken = rawTokens.color.text.destructive.default
+  const resolvedPrimaryColor = resolveTokenValue(primaryToken.$value, rawTokens)
+  const resolvedDestructiveTextColor = resolveTokenValue(destructiveTextToken.$value, rawTokens)
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8">
+    <div lang="de" className="mx-auto max-w-7xl px-4 sm:px-6 py-8">
       <PageHeader
         title="AX Pattern Library"
         subtitle="Fünf interaktive Human-Agent-Interaktionsmuster auf Basis von Google PAIR, Microsoft HAX und W3C DTCG Guardrails."
       />
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         {/* Row 1: ApprovalGate + ConfidenceBadge */}
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
           {/* Pattern 1: ApprovalGate */}
-          <section className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-6">
-            <div className="grid gap-2">
+          <section className="min-w-0 flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-6">
+            <div className="grid gap-2 min-w-0">
               <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 Pattern 01 · Stage & Commit
               </span>
@@ -200,22 +246,23 @@ export function AxPatternsView() {
               </p>
             </div>
 
-            <div className="rounded-lg border border-border/70 bg-muted/30 p-4 grid gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-mono text-muted-foreground">
-                  Kontakt: <strong className="text-foreground">{surface.components[0]?.props.email}</strong>
+            <div className="min-w-0 rounded-lg border border-border/70 bg-muted/30 p-4 grid gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs min-w-0">
+                <span className="font-mono text-muted-foreground break-all">
+                  Kontakt: <strong className="text-foreground">{currentEmail}</strong>
                 </span>
-                <span className="font-mono text-[11px] text-muted-foreground">
+                <span role="status" aria-atomic="true" className="font-mono text-[11px] text-muted-foreground">
                   {approvalStatus}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <Button
+                  ref={reviewTriggerRef}
                   type="button"
                   size="sm"
                   onClick={openApprovalDemo}
-                  disabled={stagedProposal !== null}
+                  disabled={stagedProposal !== null || isStaging || isAtTargetValue}
                   className="gap-1.5"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -230,6 +277,7 @@ export function AxPatternsView() {
                     onClick={() => {
                       setSurface(INITIAL_SURFACE)
                       setApprovalStatus("Auf Ausgangsstand zurückgesetzt")
+                      restoreReviewTriggerFocus()
                     }}
                     className="gap-1.5"
                   >
@@ -251,8 +299,8 @@ export function AxPatternsView() {
           </section>
 
           {/* Pattern 2: ConfidenceBadge */}
-          <section className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-6">
-            <div className="grid gap-2">
+          <section className="min-w-0 flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-6">
+            <div className="grid gap-2 min-w-0">
               <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 Pattern 02 · Uncertainty Design
               </span>
@@ -264,7 +312,7 @@ export function AxPatternsView() {
               </p>
             </div>
 
-            <div className="rounded-lg border border-border/70 bg-muted/30 p-4 grid gap-4">
+            <div className="min-w-0 rounded-lg border border-border/70 bg-muted/30 p-4 grid gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 <ConfidenceBadge
                   score={0.96}
@@ -286,13 +334,13 @@ export function AxPatternsView() {
                 />
               </div>
 
-              <div className="grid gap-2 border-t border-border/60 pt-3">
-                <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="grid gap-2 border-t border-border/60 pt-3 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <label htmlFor="confidence-slider" className="text-muted-foreground">
                     Live-Schwellenwert testen ({sliderScore} %)
                   </label>
                   <ConfidenceBadge
-                    score={sliderScore}
+                    score={sliderScore / 100}
                     reason={`Simulierte Bewertung bei ${sliderScore} % Modell-Konfidenz.`}
                     sourceLabel="Interactive Simulator"
                   />
@@ -304,7 +352,7 @@ export function AxPatternsView() {
                   max={100}
                   value={sliderScore}
                   onChange={(e) => setSliderScore(Number(e.target.value))}
-                  className="w-full accent-primary cursor-pointer"
+                  className="w-full min-w-0 accent-primary cursor-pointer"
                 />
               </div>
             </div>
@@ -312,21 +360,22 @@ export function AxPatternsView() {
         </div>
 
         {/* Row 2: ToolCallTracker + SourceAttributionBadge */}
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
           {/* Pattern 3: ToolCallTracker */}
-          <section className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-6">
-            <div className="grid gap-2">
-              <div className="flex items-center justify-between gap-2">
+          <section className="min-w-0 flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-6">
+            <div className="grid gap-2 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                   Pattern 03 · Latenz & Streaming
                 </span>
                 <Button
+                  ref={startPipelineButtonRef}
                   type="button"
                   size="sm"
                   variant="outline"
                   onClick={startToolPipeline}
                   disabled={isPipelineRunning}
-                  className="gap-1.5 text-xs"
+                  className="gap-1.5 text-xs shrink-0"
                 >
                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   Pipeline starten
@@ -344,13 +393,14 @@ export function AxPatternsView() {
               steps={toolSteps}
               isRunning={isPipelineRunning}
               onAbort={abortToolPipeline}
+              onRunEndFocusRestore={() => startPipelineButtonRef.current?.focus()}
             />
           </section>
 
           {/* Pattern 4: SourceAttributionBadge */}
-          <section className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-6">
-            <div className="grid gap-2">
-              <div className="flex items-center justify-between gap-2">
+          <section className="min-w-0 flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-6">
+            <div className="grid gap-2 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                   Pattern 04 · Audit & Reversibilität
                 </span>
@@ -362,7 +412,7 @@ export function AxPatternsView() {
                     setAgentFieldText("DE 294 817 302 (extrahiert)")
                     setAgentSourceKey((k) => k + 1)
                   }}
-                  className="gap-1.5 text-xs"
+                  className="gap-1.5 text-xs shrink-0"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Demo zurücksetzen
@@ -376,17 +426,17 @@ export function AxPatternsView() {
               </p>
             </div>
 
-            <div className="grid gap-3 rounded-lg border border-border/70 bg-muted/30 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2.5">
-                <div className="grid gap-0.5">
+            <div className="grid gap-3 rounded-lg border border-border/70 bg-muted/30 p-4 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2.5 min-w-0">
+                <div className="grid gap-0.5 min-w-0">
                   <span className="text-[11px] font-mono text-muted-foreground">Kreditor-Name</span>
                   <span className="text-sm font-medium text-foreground">Müller Maschinenbau GmbH</span>
                 </div>
                 <SourceAttributionBadge source={MANUAL_PROVENANCE} />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2.5">
-                <div className="grid gap-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2.5 min-w-0">
+                <div className="grid gap-0.5 min-w-0">
                   <span className="text-[11px] font-mono text-muted-foreground">USt-IdNr.</span>
                   <span className="text-sm font-medium text-foreground">{agentFieldText}</span>
                 </div>
@@ -397,8 +447,8 @@ export function AxPatternsView() {
         </div>
 
         {/* Row 3: DualAudienceTokenCard */}
-        <section className="grid gap-4 rounded-xl border border-border bg-card p-6">
-          <div className="grid gap-1">
+        <section className="min-w-0 grid gap-4 rounded-xl border border-border bg-card p-6">
+          <div className="grid gap-1 min-w-0">
             <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
               Pattern 05 · Dual-Audience Design Tokens
             </span>
@@ -410,27 +460,31 @@ export function AxPatternsView() {
             </p>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
             <DualAudienceTokenCard
               tokenName="color.background.primary.default"
               tokenType="color"
               rawValue={primaryToken.$value}
-              resolvedValue={rawTokens.colors.violet["700"].$value}
+              resolvedValue={resolvedPrimaryColor}
               description={primaryToken.$description}
+              descriptionLang="en"
               useFor={primaryToken.$extensions.agentic.useFor}
               avoidFor={primaryToken.$extensions.agentic.avoidFor}
               ruleId={primaryToken.$extensions.agentic.ruleId}
               maxAgency={primaryToken.$extensions.agentic.maxAgency}
+              rawToken={primaryToken}
             />
 
             <DualAudienceTokenCard
               tokenName="color.text.destructive.default"
               tokenType="color"
               rawValue={destructiveTextToken.$value}
-              resolvedValue={rawTokens.colors.red["700"].$value}
+              resolvedValue={resolvedDestructiveTextColor}
               description={destructiveTextToken.$description}
+              descriptionLang="en"
               useFor={destructiveTextToken.$extensions.agentic.useFor}
               avoidFor={destructiveTextToken.$extensions.agentic.avoidFor}
+              rawToken={destructiveTextToken}
             />
           </div>
         </section>

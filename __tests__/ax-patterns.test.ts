@@ -293,10 +293,23 @@ describe("ConfidenceBadge", () => {
     await userEvent.keyboard("{Escape}")
     await expect.element(dialog()).not.toBeInTheDocument()
   })
+
+  it("handles boundary rounding and non-finite scores without misreporting zones", async () => {
+    flushSync(() => root.render(h("div", null,
+      h(ConfidenceBadge, { score: 0.599, reason: "Knapp unter 60 %." }),
+      h(ConfidenceBadge, { score: 0.901, reason: "Knapp über 90 %." }),
+      h(ConfidenceBadge, { score: Number.NaN, reason: "Kein Wert." }),
+      h(ConfidenceBadge, { score: Number.POSITIVE_INFINITY, reason: "Ungültig." }),
+    )))
+
+    await expect.element(button(/Manuell erfassen \(59,9 % Konfidenz\)/)).toBeInTheDocument()
+    await expect.element(button(/Geprüft \(90,1 % Konfidenz\)/)).toBeInTheDocument()
+    expect(page.getByRole("button", { name: /Unbekannt \(Konfidenz unbekannt\)/ }).elements()).toHaveLength(2)
+  })
 })
 
 describe("ToolCallTracker", () => {
-  it("announces the active tool step in a live region and supports graceful abort", async () => {
+  it("announces the active tool step in a live region and supports single-shot graceful abort", async () => {
     const onAbort = vi.fn()
     const steps: ToolCallStep[] = [
       { id: "sap", label: "Suche Lieferanten-ID in SAP", status: "done", durationMs: 420 },
@@ -305,13 +318,37 @@ describe("ToolCallTracker", () => {
     flushSync(() => root.render(h(ToolCallTracker, { steps, isRunning: true, onAbort })))
 
     await expect.element(page.getByRole("status")).toHaveTextContent("Validiere USt-ID")
-    await button("Abbrechen").click()
+    await expect.element(page.getByText("(Abgeschlossen)")).toBeInTheDocument()
+    await expect.element(page.getByText("(Läuft)")).toBeInTheDocument()
+
+    const abortBtn = button("Abbrechen")
+    await abortBtn.click()
+    await expect.element(button("Abbruch angefordert")).toBeDisabled()
     expect(onAbort).toHaveBeenCalledOnce()
+  })
+
+  it("announces preparation state when running with no active running step", async () => {
+    flushSync(() => root.render(h(ToolCallTracker, { steps: [], isRunning: true })))
+    await expect.element(page.getByRole("status")).toHaveTextContent("Ausführung wird vorbereitet")
   })
 })
 
 describe("DualAudienceTokenCard", () => {
-  it("shows human rationale, agentic useFor/avoidFor rules, and toggles raw W3C JSON", async () => {
+  it("shows human rationale, agentic useFor/avoidFor rules, and exports nested DTCG JSON", async () => {
+    const rawToken = {
+      $value: "{colors.violet.700}",
+      $type: "color",
+      $description: "Primary action in a flow.",
+      $extensions: {
+        agentic: {
+          schemaVersion: 1,
+          ruleId: "primary-background",
+          ownerTeam: "design-system",
+          useFor: ["primary-action"],
+          avoidFor: ["decorative-surface"],
+        },
+      },
+    }
     flushSync(() => root.render(h(DualAudienceTokenCard, {
       tokenName: "color.background.primary.default",
       tokenType: "color",
@@ -321,6 +358,7 @@ describe("DualAudienceTokenCard", () => {
       useFor: ["primary-action"],
       avoidFor: ["decorative-surface"],
       ruleId: "primary-background",
+      rawToken,
     })))
 
     await expect.element(page.getByText("Primary action in a flow.")).toBeInTheDocument()
@@ -328,6 +366,7 @@ describe("DualAudienceTokenCard", () => {
     await expect.element(page.getByText("decorative-surface")).toBeInTheDocument()
 
     await button("W3C JSON").click()
-    await expect.element(page.getByText(/"ruleId": "primary-background"/)).toBeInTheDocument()
+    await expect.element(page.getByText(/"ownerTeam": "design-system"/)).toBeInTheDocument()
+    await expect.element(page.getByText(/"default": \{/)).toBeInTheDocument()
   })
 })
