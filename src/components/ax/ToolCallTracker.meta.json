@@ -1,0 +1,29 @@
+{
+  "name": "ToolCallTracker",
+  "importPath": "@/components/ax/ToolCallTracker",
+  "props": [
+    {
+      "name": "steps",
+      "type": "ToolCallStep[]"
+    },
+    {
+      "name": "isRunning",
+      "type": "boolean"
+    },
+    {
+      "name": "onAbort",
+      "type": "() => void (optional)"
+    },
+    {
+      "name": "skeletonLabel",
+      "type": "string (optional)"
+    }
+  ],
+  "tokensSourceFile": "src/tokens/tokens.json",
+  "tokens": [
+    "--font-weight-medium",
+    "--radii-md",
+    "--space-component-md",
+    "--space-component-sm"
+  ]
+}

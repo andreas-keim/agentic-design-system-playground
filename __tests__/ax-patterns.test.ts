@@ -7,6 +7,9 @@ import { ApprovalGate, type ApprovalGateProps } from "../src/components/ax/Appro
 import ApprovalScenario from "../src/showcase/ApprovalScenario"
 import { GuardrailInspector } from "../src/components/governance/GuardrailInspector"
 import { SourceAttributionBadge, type AgentSource, type ManualSource } from "../src/components/ax/SourceAttributionBadge"
+import { ConfidenceBadge } from "../src/components/ax/ConfidenceBadge"
+import { ToolCallTracker, type ToolCallStep } from "../src/components/ax/ToolCallTracker"
+import { DualAudienceTokenCard } from "../src/components/ax/DualAudienceTokenCard"
 import { commitChanges, stageChanges, stageRollback, type Surface } from "../src/lib/governance/fmea-guardrails"
 import { createWorkbenchStore, initialButtonSurface } from "../src/lib/governance/workbench-surface"
 import "../src/index.css"
@@ -270,5 +273,61 @@ describe("SourceAttributionBadge", () => {
     await expect.element(page.getByRole("alert")).toHaveTextContent("Stale surface version.")
     await expect.element(button(/Agent/)).toBeInTheDocument()
     await expect.element(restore).not.toHaveAttribute("aria-disabled", "true")
+  })
+})
+
+describe("ConfidenceBadge", () => {
+  it("maps high, medium, and low scores to action zones and reveals local attribution on click", async () => {
+    flushSync(() => root.render(h("div", null,
+      h(ConfidenceBadge, { score: 0.96, reason: "IBAN stimmt exakt.", signals: ["Prüfsumme OK"] }),
+      h(ConfidenceBadge, { score: 0.74, reason: "Rechnungsnummer weicht ab." }),
+      h(ConfidenceBadge, { score: 0.41, reason: "Scan zu unscharf." }),
+    )))
+
+    await expect.element(button(/Geprüft/)).toBeInTheDocument()
+    await expect.element(button(/Prüfung empfohlen/)).toBeInTheDocument()
+    await expect.element(button(/Manuell erfassen/)).toBeInTheDocument()
+
+    await button(/Prüfung empfohlen/).click()
+    await expect.element(dialog()).toHaveTextContent("Rechnungsnummer weicht ab.")
+    await userEvent.keyboard("{Escape}")
+    await expect.element(dialog()).not.toBeInTheDocument()
+  })
+})
+
+describe("ToolCallTracker", () => {
+  it("announces the active tool step in a live region and supports graceful abort", async () => {
+    const onAbort = vi.fn()
+    const steps: ToolCallStep[] = [
+      { id: "sap", label: "Suche Lieferanten-ID in SAP", status: "done", durationMs: 420 },
+      { id: "vat", label: "Validiere USt-ID", status: "running" },
+    ]
+    flushSync(() => root.render(h(ToolCallTracker, { steps, isRunning: true, onAbort })))
+
+    await expect.element(page.getByRole("status")).toHaveTextContent("Validiere USt-ID")
+    await button("Abbrechen").click()
+    expect(onAbort).toHaveBeenCalledOnce()
+  })
+})
+
+describe("DualAudienceTokenCard", () => {
+  it("shows human rationale, agentic useFor/avoidFor rules, and toggles raw W3C JSON", async () => {
+    flushSync(() => root.render(h(DualAudienceTokenCard, {
+      tokenName: "color.background.primary.default",
+      tokenType: "color",
+      rawValue: "{colors.violet.700}",
+      resolvedValue: "#6d28d9",
+      description: "Primary action in a flow.",
+      useFor: ["primary-action"],
+      avoidFor: ["decorative-surface"],
+      ruleId: "primary-background",
+    })))
+
+    await expect.element(page.getByText("Primary action in a flow.")).toBeInTheDocument()
+    await expect.element(page.getByText("primary-action")).toBeInTheDocument()
+    await expect.element(page.getByText("decorative-surface")).toBeInTheDocument()
+
+    await button("W3C JSON").click()
+    await expect.element(page.getByText(/"ruleId": "primary-background"/)).toBeInTheDocument()
   })
 })

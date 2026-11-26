@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react"
 
-export type ShowcaseTab = "workbench" | "agentic-lab" | "tokens" | "specs"
+export type ShowcaseTab = "workbench" | "agentic-lab" | "ax-patterns" | "tokens" | "specs"
 export type ThemeMode = "light" | "dark"
 
 interface ShowcaseContextValue {

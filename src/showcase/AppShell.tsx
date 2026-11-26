@@ -3,6 +3,7 @@ import { Sun, Moon } from "lucide-react"
 import { useShowcase, type ShowcaseTab } from "./ShowcaseContext"
 import { WorkbenchView } from "./WorkbenchView"
 import { AgenticLabView } from "./AgenticLabView"
+import { AxPatternsView } from "./AxPatternsView"
 import { TokenView } from "./TokenView"
 import { SpecsView } from "./SpecsView"
 
@@ -12,6 +13,7 @@ export function AppShell() {
   const navItems: { id: ShowcaseTab; label: string }[] = [
     { id: "workbench", label: "Workbench" },
     { id: "agentic-lab", label: "Agentic Lab" },
+    { id: "ax-patterns", label: "AX Patterns" },
     { id: "tokens", label: "W3C Tokens" },
     { id: "specs", label: "Architecture Specs" },
   ]
@@ -149,6 +151,7 @@ export function AppShell() {
       <main className="flex-1">
         {activeTab === "workbench" && <WorkbenchView />}
         {activeTab === "agentic-lab" && <AgenticLabView />}
+        {activeTab === "ax-patterns" && <AxPatternsView />}
         {activeTab === "tokens" && <TokenView />}
         {activeTab === "specs" && <SpecsView />}
       </main>
