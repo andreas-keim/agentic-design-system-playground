@@ -4,6 +4,8 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { ApprovalGate, type ApprovalGateProps } from "../src/components/ax/ApprovalGate"
+import { AxPatternsView } from "../src/showcase/AxPatternsView"
+import tokens from "../src/tokens/tokens.json"
 import ApprovalScenario from "../src/showcase/ApprovalScenario"
 import { GuardrailInspector } from "../src/components/governance/GuardrailInspector"
 import { SourceAttributionBadge, type AgentSource, type ManualSource } from "../src/components/ax/SourceAttributionBadge"
@@ -276,6 +278,47 @@ describe("SourceAttributionBadge", () => {
   })
 })
 
+describe("AX showcase", () => {
+  it("returns focus to the locked review action after committing and re-enables it on reset", async () => {
+    flushSync(() => root.render(h(AxPatternsView)))
+    const trigger = button("Agenten-Vorschlag prüfen")
+    await trigger.click()
+    await expect.element(dialog()).toBeVisible()
+    clock()
+    await button("Änderungen freigeben").click()
+    advance(5000)
+    await expect.element(page.getByRole("status").filter({ hasText: "Übernommen (Version 5)" })).toBeVisible()
+    await expect.element(trigger).toHaveFocus()
+    await expect.element(trigger).toHaveAttribute("aria-disabled", "true")
+    await userEvent.keyboard("{Enter}")
+    await expect.element(dialog()).not.toBeInTheDocument()
+    await button("Reset").click()
+    await expect.element(trigger).toHaveFocus()
+    await expect.element(trigger).not.toHaveAttribute("aria-disabled", "true")
+  })
+
+  it("follows a chained alias in the swatch and preserves the original token in JSON", async () => {
+    const token = tokens.color.background.primary.default
+    const original = token.$value
+    try {
+      token.$value = "{color.background.primary.hover}"
+      flushSync(() => root.render(h(AxPatternsView)))
+      const card = page.getByRole("article", { name: "Dual-Audience Token color.background.primary.default" })
+      const color = tokens.colors.violet["800"].$value
+      await expect.element(card.getByText(color)).toBeVisible()
+      const swatch = card.element().querySelector<HTMLElement>("[style]")!
+      const reference = document.createElement("span")
+      reference.style.backgroundColor = color
+      expect(swatch.style.backgroundColor).toBe(reference.style.backgroundColor)
+      await card.getByRole("button", { name: "W3C JSON" }).click()
+      const json = JSON.parse(card.element().querySelector("code")!.textContent!)
+      expect(json).toEqual({ color: { background: { primary: { default: token } } } })
+    } finally {
+      token.$value = original
+    }
+  })
+})
+
 describe("ConfidenceBadge", () => {
   it("maps high, medium, and low scores to action zones and reveals local attribution on click", async () => {
     flushSync(() => root.render(h("div", null,
@@ -298,13 +341,18 @@ describe("ConfidenceBadge", () => {
     flushSync(() => root.render(h("div", null,
       h(ConfidenceBadge, { score: 0.599, reason: "Knapp unter 60 %." }),
       h(ConfidenceBadge, { score: 0.901, reason: "Knapp über 90 %." }),
+      h(ConfidenceBadge, { score: 0.59999, reason: "Below threshold." }),
+      h(ConfidenceBadge, { score: 0.90001, reason: "Above threshold." }),
+      h(ConfidenceBadge, { score: Number.NEGATIVE_INFINITY, reason: "Not finite." }),
       h(ConfidenceBadge, { score: Number.NaN, reason: "Kein Wert." }),
       h(ConfidenceBadge, { score: Number.POSITIVE_INFINITY, reason: "Ungültig." }),
     )))
 
     await expect.element(button(/Manuell erfassen \(59,9 % Konfidenz\)/)).toBeInTheDocument()
     await expect.element(button(/Geprüft \(90,1 % Konfidenz\)/)).toBeInTheDocument()
-    expect(page.getByRole("button", { name: /Unbekannt \(Konfidenz unbekannt\)/ }).elements()).toHaveLength(2)
+    await expect.element(button(/Manuell erfassen \(< 60 %/)).toBeInTheDocument()
+    await expect.element(button(/Geprüft \(> 90 %/)).toBeInTheDocument()
+    expect(page.getByRole("button", { name: /Unbekannt \(Konfidenz unbekannt\)/ }).elements()).toHaveLength(3)
   })
 })
 
@@ -323,12 +371,41 @@ describe("ToolCallTracker", () => {
 
     const abortBtn = button("Abbrechen")
     await abortBtn.click()
-    await expect.element(button("Abbruch angefordert")).toBeDisabled()
+    const pending = button("Abbruch angefordert")
+    await expect.element(pending).toHaveAttribute("aria-disabled", "true")
+    const element = pending.element() as HTMLButtonElement
+    element.click()
+    await userEvent.keyboard("{Enter}")
     expect(onAbort).toHaveBeenCalledOnce()
   })
 
-  it("announces preparation state when running with no active running step", async () => {
-    flushSync(() => root.render(h(ToolCallTracker, { steps: [], isRunning: true })))
+  it("restores focus when the abort button disappears and leaves outside focus alone", async () => {
+    const onAbort = vi.fn()
+    const onRunEndFocusRestore = vi.fn(() => opener.focus())
+    const render = (isRunning: boolean) => flushSync(() =>
+      root.render(h(ToolCallTracker, { steps: [], isRunning, onAbort, onRunEndFocusRestore })))
+
+    render(false)
+    render(true)
+    await expect.element(button("Abbrechen")).toHaveFocus()
+    await button("Abbrechen").click()
+    render(false)
+    expect(onRunEndFocusRestore).toHaveBeenCalledOnce()
+    expect(document.activeElement).toBe(opener)
+
+    render(true)
+    await button("Abbrechen").click()
+    expect(onAbort).toHaveBeenCalledTimes(2)
+    opener.focus()
+    render(false)
+    expect(onRunEndFocusRestore).toHaveBeenCalledOnce()
+  })
+
+  it.each([{ steps: [] }, { steps: [
+    { id: "one", label: "First", status: "pending" },
+    { id: "two", label: "Second", status: "pending" },
+  ] }] satisfies { steps: ToolCallStep[] }[])("announces preparation before a step is running (%j)", async ({ steps }) => {
+    flushSync(() => root.render(h(ToolCallTracker, { steps, isRunning: true })))
     await expect.element(page.getByRole("status")).toHaveTextContent("Ausführung wird vorbereitet")
   })
 })

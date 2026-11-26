@@ -263,7 +263,8 @@ export function AxPatternsView() {
                   size="sm"
                   onClick={openApprovalDemo}
                   disabled={stagedProposal !== null || isStaging || isAtTargetValue}
-                  className="gap-1.5"
+                  focusableWhenDisabled
+                  className="gap-1.5 aria-disabled:opacity-50"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   Agenten-Vorschlag prüfen
@@ -277,7 +278,7 @@ export function AxPatternsView() {
                     onClick={() => {
                       setSurface(INITIAL_SURFACE)
                       setApprovalStatus("Auf Ausgangsstand zurückgesetzt")
-                      restoreReviewTriggerFocus()
+                      reviewTriggerRef.current?.focus()
                     }}
                     className="gap-1.5"
                   >

@@ -37,10 +37,20 @@
     {
       "name": "maxAgency",
       "type": "number (optional)"
+    },
+    {
+      "name": "descriptionLang",
+      "type": "\"de\" | \"en\" (optional)"
+    },
+    {
+      "name": "rawToken",
+      "type": "Record<string, unknown> (optional)"
     }
   ],
   "tokensSourceFile": "src/tokens/tokens.json",
   "tokens": [
+    "--color-feedback-error",
+    "--color-feedback-success",
     "--font-weight-bold",
     "--radii-md",
     "--space-component-md"

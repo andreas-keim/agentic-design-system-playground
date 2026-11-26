@@ -20,7 +20,7 @@ function readTabFromUrl(): ShowcaseTab {
 
 interface ShowcaseContextValue {
   activeTab: ShowcaseTab
-  setActiveTab: (tab: ShowcaseTab) => void
+  setActiveTab: (tab: ShowcaseTab, hash?: string) => void
   theme: ThemeMode
   setTheme: (theme: ThemeMode) => void
   toggleTheme: () => void
@@ -40,10 +40,11 @@ export function ShowcaseProvider({ children }: { children: React.ReactNode }) {
     return "dark"
   })
 
-  function setActiveTab(tab: ShowcaseTab) {
+  function setActiveTab(tab: ShowcaseTab, hash = "") {
     setActiveTabState(tab)
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href)
+      url.hash = hash
       if (tab === "workbench") {
         url.searchParams.delete("tab")
       } else {

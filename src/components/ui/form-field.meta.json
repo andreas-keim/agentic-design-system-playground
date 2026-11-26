@@ -4,14 +4,15 @@
   "importPath": "@/components/ui/form-field",
   "tokensSourceFile": "src/tokens/tokens.json",
   "base": {
-    "note": "Pure composition of Label + Input + Error text (no new color or radius decisions). Adopts rhythm and typography 1:1 from existing building blocks.",
+    "note": "Pure composition of Label + Input + Error text using semantic error feedback. Adopts rhythm and typography 1:1 from existing building blocks.",
     "tokens": [
       "--space-component-sm",
       "--font-size-md",
       "--font-line-height-md",
       "--font-weight-medium",
       "--font-size-sm",
-      "--font-line-height-sm"
+      "--font-line-height-sm",
+      "--color-feedback-error"
     ]
   },
   "figmaNote": "No dedicated Figma component set for FormField (scope decision, 2026-08-27; FormField is a pure code composition pattern of Label + Input + Error text).",

@@ -144,17 +144,17 @@ export function DualAudienceTokenCard({
 
       {/* Audience 2: Machine / Agent Guardrails ($extensions.agentic) */}
       {showJson ? (
-        <pre className="w-full max-w-full overflow-x-auto rounded-[var(--radii-md)] border border-border bg-muted/50 p-3 font-mono text-[11px] leading-relaxed text-foreground">
+        <pre tabIndex={0} lang="en" aria-label={`DTCG JSON: ${tokenName}`} role="region" className="focus-visible:outline-2 focus-visible:outline-foreground w-full max-w-full overflow-x-auto rounded-[var(--radii-md)] border border-border bg-muted/50 p-3 font-mono text-[11px] leading-relaxed text-foreground">
           <code>{dtcgSnippet}</code>
         </pre>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 min-w-0">
           <div className="min-w-0 rounded-[var(--radii-md)] border border-[var(--color-feedback-success)]/30 bg-[var(--color-feedback-success)]/5 p-3">
-            <div className="flex items-center gap-1.5 text-xs font-[var(--font-weight-bold)] text-[var(--color-feedback-success)] dark:text-emerald-300 mb-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-[var(--font-weight-bold)] text-[var(--color-feedback-success)] mb-1.5">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>useFor (Erlaubt)</span>
             </div>
-            <ul className="grid gap-1 text-xs text-foreground list-disc pl-4 break-words">
+            <ul lang={descriptionLang} className="grid gap-1 text-xs text-foreground list-disc pl-4 break-words">
               {useForList.map((item) => (
                 <li key={item}>{item}</li>
               ))}
@@ -162,11 +162,11 @@ export function DualAudienceTokenCard({
           </div>
 
           <div className="min-w-0 rounded-[var(--radii-md)] border border-[var(--color-feedback-error)]/30 bg-[var(--color-feedback-error)]/5 p-3">
-            <div className="flex items-center gap-1.5 text-xs font-[var(--font-weight-bold)] text-[var(--color-feedback-error)] dark:text-red-300 mb-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-[var(--font-weight-bold)] text-[var(--color-feedback-error)] mb-1.5">
               <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>avoidFor (Verboten)</span>
             </div>
-            <ul className="grid gap-1 text-xs text-foreground list-disc pl-4 break-words">
+            <ul lang={descriptionLang} className="grid gap-1 text-xs text-foreground list-disc pl-4 break-words">
               {avoidForList.map((item) => (
                 <li key={item}>{item}</li>
               ))}

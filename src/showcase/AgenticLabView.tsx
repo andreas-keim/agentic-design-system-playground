@@ -179,8 +179,7 @@ export function AgenticLabView() {
   }
 
   function handleCheckSpecs() {
-    window.location.hash = "testfall-03"
-    setActiveTab("specs")
+    setActiveTab("specs", "#testfall-03")
   }
 
   return (

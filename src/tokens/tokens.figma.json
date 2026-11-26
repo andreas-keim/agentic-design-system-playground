@@ -90,12 +90,26 @@
     "scopes": [],
     "codeSyntax": "var(--colors-blue-700)"
   },
+  "colors.red.300": {
+    "name": "primitive/red/300",
+    "type": "COLOR",
+    "resolvedValue": "#ffa2a2",
+    "scopes": [],
+    "codeSyntax": "var(--colors-red-300)"
+  },
   "colors.red.700": {
     "name": "primitive/red/700",
     "type": "COLOR",
     "resolvedValue": "#b91c1c",
     "scopes": [],
     "codeSyntax": "var(--colors-red-700)"
+  },
+  "colors.emerald.300": {
+    "name": "primitive/emerald/300",
+    "type": "COLOR",
+    "resolvedValue": "#5ee9b5",
+    "scopes": [],
+    "codeSyntax": "var(--colors-emerald-300)"
   },
   "colors.emerald.700": {
     "name": "primitive/emerald/700",
@@ -104,12 +118,26 @@
     "scopes": [],
     "codeSyntax": "var(--colors-emerald-700)"
   },
+  "colors.amber.300": {
+    "name": "primitive/amber/300",
+    "type": "COLOR",
+    "resolvedValue": "#ffd230",
+    "scopes": [],
+    "codeSyntax": "var(--colors-amber-300)"
+  },
   "colors.amber.700": {
     "name": "primitive/amber/700",
     "type": "COLOR",
     "resolvedValue": "#b45309",
     "scopes": [],
     "codeSyntax": "var(--colors-amber-700)"
+  },
+  "colors.amber.800": {
+    "name": "primitive/amber/800",
+    "type": "COLOR",
+    "resolvedValue": "#973c00",
+    "scopes": [],
+    "codeSyntax": "var(--colors-amber-800)"
   },
   "colors.white": {
     "name": "primitive/white",
@@ -248,10 +276,10 @@
   "color.feedback.warning": {
     "name": "semantic/color/feedback/warning",
     "type": "COLOR",
-    "resolvedValue": "#b45309",
+    "resolvedValue": "#973c00",
     "scopes": [],
     "codeSyntax": "var(--color-feedback-warning)",
-    "aliasOf": "primitive/amber/700"
+    "aliasOf": "primitive/amber/800"
   },
   "color.feedback.error": {
     "name": "semantic/color/feedback/error",
@@ -260,6 +288,30 @@
     "scopes": [],
     "codeSyntax": "var(--color-feedback-error)",
     "aliasOf": "primitive/red/700"
+  },
+  "color.feedback.onDark.success": {
+    "name": "semantic/color/feedback/onDark/success",
+    "type": "COLOR",
+    "resolvedValue": "#5ee9b5",
+    "scopes": [],
+    "codeSyntax": "var(--color-feedback-on-dark-success)",
+    "aliasOf": "primitive/emerald/300"
+  },
+  "color.feedback.onDark.warning": {
+    "name": "semantic/color/feedback/onDark/warning",
+    "type": "COLOR",
+    "resolvedValue": "#ffd230",
+    "scopes": [],
+    "codeSyntax": "var(--color-feedback-on-dark-warning)",
+    "aliasOf": "primitive/amber/300"
+  },
+  "color.feedback.onDark.error": {
+    "name": "semantic/color/feedback/onDark/error",
+    "type": "COLOR",
+    "resolvedValue": "#ffa2a2",
+    "scopes": [],
+    "codeSyntax": "var(--color-feedback-on-dark-error)",
+    "aliasOf": "primitive/red/300"
   },
   "space.component.sm": {
     "name": "primitive/space/component/sm",

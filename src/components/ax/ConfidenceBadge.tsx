@@ -27,7 +27,10 @@ function formatPercent(normalized: number, zone: ConfidenceZone): string {
     (zone === "medium" && rounded > 90) || (zone === "high" && rounded <= 90)
 
   if (crossesLowBoundary || crossesHighBoundary) {
-    return `${raw.toFixed(1).replace(".", ",")} %`
+    const tenth = raw.toFixed(1)
+    if (zone === "low" && tenth === "60.0") return "< 60 %"
+    if (zone === "high" && tenth === "90.0") return "> 90 %"
+    return `${tenth.replace(".", ",")} %`
   }
   return `${rounded} %`
 }
@@ -62,24 +65,24 @@ const ZONE_CONFIG: Record<
     defaultLabel: "Geprüft",
     actionHint: "Hohe Konfidenz (> 90 %): Datensatz ist verifiziert, Übernahme mit einem Klick.",
     badgeClass:
-      "border-[var(--color-feedback-success)]/35 bg-[var(--color-feedback-success)]/10 text-[var(--color-feedback-success)] dark:text-emerald-300 hover:bg-[var(--color-feedback-success)]/15",
-    dotClass: "text-[var(--color-feedback-success)] dark:text-emerald-400",
+      "border-[var(--color-feedback-success)]/35 bg-[var(--color-feedback-success)]/10 text-[var(--color-feedback-success)] hover:bg-[var(--color-feedback-success)]/15",
+    dotClass: "text-[var(--color-feedback-success)]",
     Icon: CheckCircle2,
   },
   medium: {
     defaultLabel: "Prüfung empfohlen",
     actionHint: "Mittlere Konfidenz (60–90 %): Einzelne Felder weichen ab und sollten geprüft werden.",
     badgeClass:
-      "border-[var(--color-feedback-warning)]/40 bg-[var(--color-feedback-warning)]/10 text-[var(--color-feedback-warning)] dark:text-amber-300 hover:bg-[var(--color-feedback-warning)]/15",
-    dotClass: "text-[var(--color-feedback-warning)] dark:text-amber-400",
+      "border-[var(--color-feedback-warning)]/40 bg-[var(--color-feedback-warning)]/10 text-[var(--color-feedback-warning)] hover:bg-[var(--color-feedback-warning)]/15",
+    dotClass: "text-[var(--color-feedback-warning)]",
     Icon: AlertTriangle,
   },
   low: {
     defaultLabel: "Manuell erfassen",
     actionHint: "Niedrige Konfidenz (< 60 %): Zu viele Unschärfen. Der Agent schlägt keinen Wert vor.",
     badgeClass:
-      "border-[var(--color-feedback-error)]/35 bg-[var(--color-feedback-error)]/10 text-[var(--color-feedback-error)] dark:text-red-300 hover:bg-[var(--color-feedback-error)]/15",
-    dotClass: "text-[var(--color-feedback-error)] dark:text-red-400",
+      "border-[var(--color-feedback-error)]/35 bg-[var(--color-feedback-error)]/10 text-[var(--color-feedback-error)] hover:bg-[var(--color-feedback-error)]/15",
+    dotClass: "text-[var(--color-feedback-error)]",
     Icon: XCircle,
   },
   unknown: {
@@ -126,7 +129,7 @@ export function ConfidenceBadge({
         <Popover.Positioner align="start" sideOffset={6} className="z-50 max-w-[var(--available-width)]">
           <Popover.Popup
             lang="de"
-            className="grid max-h-[var(--available-height)] w-80 max-w-prose gap-[var(--space-component-sm)] overflow-auto rounded-[var(--radii-md)] border border-border bg-popover p-[var(--space-component-md)] text-sm text-popover-foreground shadow-lg"
+            className="grid max-h-[var(--available-height)] w-80 max-w-[var(--available-width)] gap-[var(--space-component-sm)] overflow-auto rounded-[var(--radii-md)] border border-border bg-popover p-[var(--space-component-md)] text-sm text-popover-foreground shadow-lg"
           >
             <div className="flex items-center justify-between gap-2">
               <Popover.Title className="font-[var(--font-weight-bold)] text-foreground">

@@ -54,3 +54,14 @@ Die Issue-Variante bildet trotzdem den vollständigen Loop ab — erkennen → m
 ## Offene Folgefragen
 
 - Keine offenen — Figma-Sync ist nachgezogen, CI-Race-Bug (Issue #1) behoben.
+
+## AX Patterns acceptance, 2026-11-26
+
+The follow-up to `1a4ebaf` closes the 17 findings from the November 26 stress test. Chromium and axe checked the production build at 320 and 1280 CSS pixels in both themes. Each configuration covered the initial view, both expanded JSON cards, the confidence and provenance popovers, the approval dialog, the running pipeline and the aborted pipeline. All 28 scans passed. The document stayed within the viewport in every state.
+
+| Measured contrast | Light | Dark |
+| --- | ---: | ---: |
+| Keyboard focus ring against the navigation header | 19.80:1 | 18.36:1 |
+| Muted foreground, minimum across the two reported surfaces | 7.75:1 | 5.86:1 |
+
+Keyboard and interaction checks covered duplicate staging with a delayed digest, staging failure, dismissal, commit, reset, pipeline abort and completion, heading focus on navigation, history traversal and reload. The JSON exports matched the source tokens, including governance fields and string or array rule values. The independent Storybook gate passed all 20 stories after the form validation message switched to the semantic error token.

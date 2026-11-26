@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react"
 import { Sun, Moon } from "lucide-react"
 
 import { useShowcase, type ShowcaseTab } from "./ShowcaseContext"
@@ -7,8 +8,23 @@ import { AxPatternsView } from "./AxPatternsView"
 import { TokenView } from "./TokenView"
 import { SpecsView } from "./SpecsView"
 
+function focusPageHeading() {
+  window.scrollTo({ top: 0, behavior: "instant" })
+  document.querySelector<HTMLElement>('[data-page-heading="true"]')?.focus({ preventScroll: true })
+}
+
 export function AppShell() {
   const { activeTab, setActiveTab, theme, toggleTheme } = useShowcase()
+
+  const previousTab = useRef(activeTab)
+  useLayoutEffect(() => {
+    if (previousTab.current === activeTab) return
+    previousTab.current = activeTab
+    // The specs view manages focus for its deep-linked section.
+    if (activeTab === "specs" && window.location.hash === "#testfall-03") return
+    const frame = requestAnimationFrame(focusPageHeading)
+    return () => cancelAnimationFrame(frame)
+  }, [activeTab])
 
   const navItems: { id: ShowcaseTab; label: string }[] = [
     { id: "workbench", label: "Workbench" },
@@ -19,15 +35,8 @@ export function AppShell() {
   ]
 
   function handleNavTab(tabId: ShowcaseTab) {
-    if (window.location.hash) {
-      history.replaceState(null, "", window.location.pathname + window.location.search)
-    }
     setActiveTab(tabId)
-    window.scrollTo({ top: 0 })
-    requestAnimationFrame(() => {
-      const heading = document.querySelector<HTMLElement>('[data-page-heading="true"]')
-      heading?.focus({ preventScroll: true })
-    })
+    if (tabId === activeTab) focusPageHeading()
   }
 
   return (
