@@ -31,6 +31,7 @@ const SCREENSHOT_BASE_URL = process.env.SCREENSHOT_BASE_URL ?? null;
 // (the wait is network/render time, not CPU time, so a handful in flight is
 // enough to hide that latency without fighting each other for resources).
 const CONCURRENCY = 4;
+const THEMES = ['light', 'dark'];
 
 function waitForServer(url, timeoutMs = 20000) {
   const start = Date.now();
@@ -69,17 +70,14 @@ async function checkStory(context, story) {
   try {
     const url = `http://localhost:${PORT}/iframe.html?id=${story.id}&viewMode=story`;
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    // #storybook-root stays `hidden` with no children until the story has
-    // actually rendered — domcontentloaded alone is not a reliable ready
-    // signal, so wait for that explicitly instead of the slower and, for
-    // this purpose, equally unreliable 'networkidle'.
-    await page.waitForFunction(
-      () => {
-        const root = document.querySelector('#storybook-root');
-        return root && !root.hidden && root.childElementCount > 0;
-      },
-      { timeout: 10000 }
-    );
+    // A mounted root may still be showing the state before a story's play function.
+    const finished = await page.waitForFunction((id) => {
+      const [result] = window.__STORYBOOK_ADDONS_CHANNEL__?.last('storyFinished') ?? [];
+      return result?.storyId === id && result.status;
+    }, story.id, { timeout: 15000 });
+    if (await finished.jsonValue() !== 'success') {
+      throw new Error('Storybook could not render the story or complete its interactions.');
+    }
 
     const results = await new AxeBuilder({ page })
       .disableRules([
@@ -90,17 +88,9 @@ async function checkStory(context, story) {
       .analyze();
 
     if (results.violations.length > 0) {
-      const screenshotPath = `${SCREENSHOT_DIR}/${story.id}.png`;
-      // Screenshot just the rendered component, not the whole (mostly blank)
-      // page or its full-width root container — a tight crop of the actual
-      // element makes the problem visible at a glance instead of buried in
-      // whitespace.
-      const target = page.locator('#storybook-root > *').first();
-      if (await target.count() > 0) {
-        await target.screenshot({ path: screenshotPath });
-      } else {
-        await page.screenshot({ path: screenshotPath });
-      }
+      const screenshotPath = `${SCREENSHOT_DIR}/${story.id}-${story.theme}.png`;
+      // Include portaled content such as an open confidence popover.
+      await page.screenshot({ path: screenshotPath, fullPage: true });
       return { story, status: 'violation', violations: results.violations };
     }
     return { story, status: 'pass' };
@@ -154,6 +144,7 @@ async function main() {
     stdio: 'ignore',
   });
 
+  const checks = THEMES.flatMap((theme) => stories.map((story) => ({ ...story, theme })));
   const failures = [];
   const crashed = [];
   let browser;
@@ -162,21 +153,25 @@ async function main() {
     await waitForServer(`http://localhost:${PORT}`);
 
     browser = await chromium.launch();
-    // One shared context, one page per story — AxeBuilder needs an explicit
-    // context (a bare browser.newPage() implicitly creates a throwaway one
-    // it can't attach to; verified live, see the commit this comment landed
-    // in), and reusing one context across concurrent pages is exactly what
-    // Playwright's model expects for parallel checks in a single browser.
-    const context = await browser.newContext();
+    const contexts = new Map();
+    for (const theme of THEMES) {
+      const context = await browser.newContext({ colorScheme: theme });
+      // The app selects its token palette on <html>, including for React portals.
+      await context.addInitScript((theme) => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.classList.toggle('dark', theme === 'dark');
+        }, { once: true });
+      }, theme);
+      contexts.set(theme, context);
+    }
 
-    console.log(`Checking ${stories.length} stories (up to ${CONCURRENCY} at a time)...\n`);
-
-    const results = await runWithConcurrency(stories, CONCURRENCY, (story) => checkStory(context, story));
+    console.log(`Checking ${stories.length} stories in light and dark mode (${checks.length} checks)...\n`);
+    const results = await runWithConcurrency(checks, CONCURRENCY, (story) => checkStory(contexts.get(story.theme), story));
 
     for (const result of results) {
       const { story } = result;
       if (result.status === 'violation') {
-        console.log(`✖ ${story.title} — ${story.name} (${story.id})`);
+        console.log(`✖ ${story.title} — ${story.name} [${story.theme}] (${story.id})`);
         for (const violation of result.violations) {
           console.log(`  [${violation.impact}] ${violation.id}: ${violation.description}`);
           for (const node of violation.nodes) {
@@ -185,10 +180,10 @@ async function main() {
         }
         failures.push({ story, violations: result.violations });
       } else if (result.status === 'crash') {
-        console.log(`✖ ${story.title} — ${story.name} (${story.id}) — check itself crashed: ${result.error.message}`);
+        console.log(`✖ ${story.title} — ${story.name} [${story.theme}] (${story.id}) — check itself crashed: ${result.error.message}`);
         crashed.push({ story, error: result.error });
       } else {
-        console.log(`✔ ${story.title} — ${story.name}`);
+        console.log(`✔ ${story.title} — ${story.name} [${story.theme}]`);
       }
     }
   } finally {
@@ -205,16 +200,16 @@ async function main() {
   // leaves the downstream CI step with no report file to read.
   const lines = [];
   if (failures.length === 0 && crashed.length === 0) {
-    lines.push('## ✅ Accessibility-Check bestanden', '', `Alle ${stories.length} Stories ohne Verstoß.`);
+    lines.push('## ✅ Accessibility-Check bestanden', '', `Alle ${stories.length} Stories in Light und Dark Mode geprüft (${checks.length} Prüfungen ohne Verstoß).`);
   } else {
     lines.push(
-      `## ❌ Accessibility-Check: ${failures.length} von ${stories.length} Stories mit Verstoß` +
+      `## ❌ Accessibility-Check: ${failures.length} von ${checks.length} Prüfungen mit Verstoß` +
         (crashed.length > 0 ? `, ${crashed.length} Story-Check(s) abgebrochen` : ''),
       ''
     );
     for (const { story, violations } of failures) {
-      lines.push(`### ${story.title} — ${story.name}`, '');
-      lines.push(`![${story.name}](${screenshotRef(story.id)})`, '');
+      lines.push(`### ${story.title} — ${story.name} [${story.theme}]`, '');
+      lines.push(`![${story.name}](${screenshotRef(`${story.id}-${story.theme}`)})`, '');
       for (const violation of violations) {
         lines.push(`**${severityLabel(violation.impact)}: ${violation.description}**`, '');
         for (const node of violation.nodes) {
@@ -237,7 +232,7 @@ async function main() {
     }
     for (const { story, error } of crashed) {
       lines.push(
-        `### ⚠️ ${story.title} — ${story.name}: Check konnte nicht durchgeführt werden`,
+        `### ⚠️ ${story.title} — ${story.name} [${story.theme}]: Check konnte nicht durchgeführt werden`,
         '',
         `Fehler: \`${error.message}\``,
         '',

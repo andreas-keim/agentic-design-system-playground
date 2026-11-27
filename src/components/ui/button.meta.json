@@ -51,8 +51,8 @@
     },
     {
       "name": "link",
-      "tokens": [],
-      "note": "Uses text-primary, matching the primary variant token."
+      "tokens": ["--color-brand-copper"],
+      "note": "Uses text-primary on light surfaces and the brand copper accent for legible link text on dark surfaces."
     }
   ],
   "sizes": [

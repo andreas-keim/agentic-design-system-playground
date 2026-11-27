@@ -1,0 +1,58 @@
+{
+  "name": "DualAudienceTokenCard",
+  "importPath": "@/components/ax/DualAudienceTokenCard",
+  "props": [
+    {
+      "name": "tokenName",
+      "type": "string"
+    },
+    {
+      "name": "tokenType",
+      "type": "string"
+    },
+    {
+      "name": "rawValue",
+      "type": "string | number"
+    },
+    {
+      "name": "resolvedValue",
+      "type": "string | number"
+    },
+    {
+      "name": "description",
+      "type": "string"
+    },
+    {
+      "name": "useFor",
+      "type": "string | string[]"
+    },
+    {
+      "name": "avoidFor",
+      "type": "string | string[]"
+    },
+    {
+      "name": "ruleId",
+      "type": "string (optional)"
+    },
+    {
+      "name": "maxAgency",
+      "type": "number (optional)"
+    },
+    {
+      "name": "descriptionLang",
+      "type": "\"de\" | \"en\" (optional)"
+    },
+    {
+      "name": "rawToken",
+      "type": "Record<string, unknown> (optional)"
+    }
+  ],
+  "tokensSourceFile": "src/tokens/tokens.json",
+  "tokens": [
+    "--color-feedback-error",
+    "--color-feedback-success",
+    "--font-weight-bold",
+    "--radii-md",
+    "--space-component-md"
+  ]
+}

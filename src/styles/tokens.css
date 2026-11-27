@@ -16,7 +16,13 @@
   --colors-blue-500: #3b82f6;
   --colors-blue-600: #2563eb;
   --colors-blue-700: #1d4ed8;
+  --colors-red-300: #ffa2a2;
   --colors-red-700: #b91c1c;
+  --colors-emerald-300: #5ee9b5;
+  --colors-emerald-700: #047857;
+  --colors-amber-300: #ffd230;
+  --colors-amber-700: #b45309;
+  --colors-amber-800: #973c00;
   --colors-white: #ffffff;
   --color-brand-copper: #e87a5d; /** Brand accent for Technical Copper: registration marks, highlights, and focused primary actions. */
   --color-background-base: #191a1e; /** Dark canvas background (Dark Graphite). */
@@ -29,6 +35,12 @@
   --color-text-destructive-default: #b91c1c; /** Text on tinted destructive button background (bg-destructive/10). Lighter than standard destructive for contrast >= 4.5:1. */
   --color-border-subtle: #2e3038; /** Subtle structural lines and borders (Subtle Border). */
   --color-border-primary-default: #7c3aed;
+  --color-feedback-success: #047857; /** Semantic status color for verified high-confidence states and allowed agent rules. */
+  --color-feedback-warning: #973c00; /** Semantic status color for medium-confidence review states and aborted runs. */
+  --color-feedback-error: #b91c1c; /** Semantic status color for low-confidence manual states, errors, and forbidden agent rules. */
+  --color-feedback-on-dark-success: #5ee9b5; /** Success feedback on dark surfaces. */
+  --color-feedback-on-dark-warning: #ffd230; /** Warning feedback on dark surfaces. */
+  --color-feedback-on-dark-error: #ffa2a2; /** Error feedback on dark surfaces. */
   --space-component-sm: 8px;
   --space-component-md: 16px;
   --radii-md: 6px;

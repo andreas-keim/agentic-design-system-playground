@@ -4,9 +4,14 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { ApprovalGate, type ApprovalGateProps } from "../src/components/ax/ApprovalGate"
+import { AxPatternsView } from "../src/showcase/AxPatternsView"
+import tokens from "../src/tokens/tokens.json"
 import ApprovalScenario from "../src/showcase/ApprovalScenario"
 import { GuardrailInspector } from "../src/components/governance/GuardrailInspector"
 import { SourceAttributionBadge, type AgentSource, type ManualSource } from "../src/components/ax/SourceAttributionBadge"
+import { ConfidenceBadge } from "../src/components/ax/ConfidenceBadge"
+import { ToolCallTracker, type ToolCallStep } from "../src/components/ax/ToolCallTracker"
+import { DualAudienceTokenCard } from "../src/components/ax/DualAudienceTokenCard"
 import { commitChanges, stageChanges, stageRollback, type Surface } from "../src/lib/governance/fmea-guardrails"
 import { createWorkbenchStore, initialButtonSurface } from "../src/lib/governance/workbench-surface"
 import "../src/index.css"
@@ -270,5 +275,175 @@ describe("SourceAttributionBadge", () => {
     await expect.element(page.getByRole("alert")).toHaveTextContent("Stale surface version.")
     await expect.element(button(/Agent/)).toBeInTheDocument()
     await expect.element(restore).not.toHaveAttribute("aria-disabled", "true")
+  })
+})
+
+describe("AX showcase", () => {
+  it("returns focus to the locked review action after committing and re-enables it on reset", async () => {
+    flushSync(() => root.render(h(AxPatternsView)))
+    const trigger = button("Agenten-Vorschlag prüfen")
+    await trigger.click()
+    await expect.element(dialog()).toBeVisible()
+    clock()
+    await button("Änderungen freigeben").click()
+    advance(5000)
+    await expect.element(page.getByRole("status").filter({ hasText: "Übernommen (Version 5)" })).toBeVisible()
+    await expect.element(trigger).toHaveFocus()
+    await expect.element(trigger).toHaveAttribute("aria-disabled", "true")
+    await userEvent.keyboard("{Enter}")
+    await expect.element(dialog()).not.toBeInTheDocument()
+    await button("Reset").click()
+    await expect.element(trigger).toHaveFocus()
+    await expect.element(trigger).not.toHaveAttribute("aria-disabled", "true")
+  })
+
+  it("follows a chained alias in the swatch and preserves the original token in JSON", async () => {
+    const token = tokens.color.background.primary.default
+    const original = token.$value
+    try {
+      token.$value = "{color.background.primary.hover}"
+      flushSync(() => root.render(h(AxPatternsView)))
+      const card = page.getByRole("article", { name: "Dual-Audience Token color.background.primary.default" })
+      const color = tokens.colors.violet["800"].$value
+      await expect.element(card.getByText(color)).toBeVisible()
+      const swatch = card.element().querySelector<HTMLElement>("[style]")!
+      const reference = document.createElement("span")
+      reference.style.backgroundColor = color
+      expect(swatch.style.backgroundColor).toBe(reference.style.backgroundColor)
+      await card.getByRole("button", { name: "W3C JSON" }).click()
+      const json = JSON.parse(card.element().querySelector("code")!.textContent!)
+      expect(json).toEqual({ color: { background: { primary: { default: token } } } })
+    } finally {
+      token.$value = original
+    }
+  })
+})
+
+describe("ConfidenceBadge", () => {
+  it("maps high, medium, and low scores to action zones and reveals local attribution on click", async () => {
+    flushSync(() => root.render(h("div", null,
+      h(ConfidenceBadge, { score: 0.96, reason: "IBAN stimmt exakt.", signals: ["Prüfsumme OK"] }),
+      h(ConfidenceBadge, { score: 0.74, reason: "Rechnungsnummer weicht ab." }),
+      h(ConfidenceBadge, { score: 0.41, reason: "Scan zu unscharf." }),
+    )))
+
+    await expect.element(button(/Geprüft/)).toBeInTheDocument()
+    await expect.element(button(/Prüfung empfohlen/)).toBeInTheDocument()
+    await expect.element(button(/Manuell erfassen/)).toBeInTheDocument()
+
+    await button(/Prüfung empfohlen/).click()
+    await expect.element(dialog()).toHaveTextContent("Rechnungsnummer weicht ab.")
+    await userEvent.keyboard("{Escape}")
+    await expect.element(dialog()).not.toBeInTheDocument()
+  })
+
+  it("handles boundary rounding and non-finite scores without misreporting zones", async () => {
+    flushSync(() => root.render(h("div", null,
+      h(ConfidenceBadge, { score: 0.599, reason: "Knapp unter 60 %." }),
+      h(ConfidenceBadge, { score: 0.901, reason: "Knapp über 90 %." }),
+      h(ConfidenceBadge, { score: 0.59999, reason: "Below threshold." }),
+      h(ConfidenceBadge, { score: 0.90001, reason: "Above threshold." }),
+      h(ConfidenceBadge, { score: Number.NEGATIVE_INFINITY, reason: "Not finite." }),
+      h(ConfidenceBadge, { score: Number.NaN, reason: "Kein Wert." }),
+      h(ConfidenceBadge, { score: Number.POSITIVE_INFINITY, reason: "Ungültig." }),
+    )))
+
+    await expect.element(button(/Manuell erfassen \(59,9 % Konfidenz\)/)).toBeInTheDocument()
+    await expect.element(button(/Geprüft \(90,1 % Konfidenz\)/)).toBeInTheDocument()
+    await expect.element(button(/Manuell erfassen \(< 60 %/)).toBeInTheDocument()
+    await expect.element(button(/Geprüft \(> 90 %/)).toBeInTheDocument()
+    expect(page.getByRole("button", { name: /Unbekannt \(Konfidenz unbekannt\)/ }).elements()).toHaveLength(3)
+  })
+})
+
+describe("ToolCallTracker", () => {
+  it("announces the active tool step in a live region and supports single-shot graceful abort", async () => {
+    const onAbort = vi.fn()
+    const steps: ToolCallStep[] = [
+      { id: "sap", label: "Suche Lieferanten-ID in SAP", status: "done", durationMs: 420 },
+      { id: "vat", label: "Validiere USt-ID", status: "running" },
+    ]
+    flushSync(() => root.render(h(ToolCallTracker, { steps, isRunning: true, onAbort })))
+
+    await expect.element(page.getByRole("status")).toHaveTextContent("Validiere USt-ID")
+    await expect.element(page.getByText("(Abgeschlossen)")).toBeInTheDocument()
+    await expect.element(page.getByText("(Läuft)")).toBeInTheDocument()
+
+    const abortBtn = button("Abbrechen")
+    await abortBtn.click()
+    const pending = button("Abbruch angefordert")
+    await expect.element(pending).toHaveAttribute("aria-disabled", "true")
+    const element = pending.element() as HTMLButtonElement
+    element.click()
+    await userEvent.keyboard("{Enter}")
+    expect(onAbort).toHaveBeenCalledOnce()
+  })
+
+  it("restores focus when the abort button disappears and leaves outside focus alone", async () => {
+    const onAbort = vi.fn()
+    const onRunEndFocusRestore = vi.fn(() => opener.focus())
+    const render = (isRunning: boolean) => flushSync(() =>
+      root.render(h(ToolCallTracker, { steps: [], isRunning, onAbort, onRunEndFocusRestore })))
+
+    render(false)
+    render(true)
+    await expect.element(button("Abbrechen")).toHaveFocus()
+    await button("Abbrechen").click()
+    render(false)
+    expect(onRunEndFocusRestore).toHaveBeenCalledOnce()
+    expect(document.activeElement).toBe(opener)
+
+    render(true)
+    await button("Abbrechen").click()
+    expect(onAbort).toHaveBeenCalledTimes(2)
+    opener.focus()
+    render(false)
+    expect(onRunEndFocusRestore).toHaveBeenCalledOnce()
+  })
+
+  it.each([{ steps: [] }, { steps: [
+    { id: "one", label: "First", status: "pending" },
+    { id: "two", label: "Second", status: "pending" },
+  ] }] satisfies { steps: ToolCallStep[] }[])("announces preparation before a step is running (%j)", async ({ steps }) => {
+    flushSync(() => root.render(h(ToolCallTracker, { steps, isRunning: true })))
+    await expect.element(page.getByRole("status")).toHaveTextContent("Ausführung wird vorbereitet")
+  })
+})
+
+describe("DualAudienceTokenCard", () => {
+  it("shows human rationale, agentic useFor/avoidFor rules, and exports nested DTCG JSON", async () => {
+    const rawToken = {
+      $value: "{colors.violet.700}",
+      $type: "color",
+      $description: "Primary action in a flow.",
+      $extensions: {
+        agentic: {
+          schemaVersion: 1,
+          ruleId: "primary-background",
+          ownerTeam: "design-system",
+          useFor: ["primary-action"],
+          avoidFor: ["decorative-surface"],
+        },
+      },
+    }
+    flushSync(() => root.render(h(DualAudienceTokenCard, {
+      tokenName: "color.background.primary.default",
+      tokenType: "color",
+      rawValue: "{colors.violet.700}",
+      resolvedValue: "#6d28d9",
+      description: "Primary action in a flow.",
+      useFor: ["primary-action"],
+      avoidFor: ["decorative-surface"],
+      ruleId: "primary-background",
+      rawToken,
+    })))
+
+    await expect.element(page.getByText("Primary action in a flow.")).toBeInTheDocument()
+    await expect.element(page.getByText("primary-action")).toBeInTheDocument()
+    await expect.element(page.getByText("decorative-surface")).toBeInTheDocument()
+
+    await button("W3C JSON").click()
+    await expect.element(page.getByText(/"ownerTeam": "design-system"/)).toBeInTheDocument()
+    await expect.element(page.getByText(/"default": \{/)).toBeInTheDocument()
   })
 })

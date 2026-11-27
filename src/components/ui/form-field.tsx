@@ -50,7 +50,7 @@ function FormField({
         id={errorId}
         aria-hidden={!error}
         className={cn(
-          "text-[length:var(--font-size-sm)] leading-[var(--font-line-height-sm)] text-destructive",
+          "text-[length:var(--font-size-sm)] leading-[var(--font-line-height-sm)] text-[var(--color-feedback-error)]",
           !error && "invisible",
         )}
       >

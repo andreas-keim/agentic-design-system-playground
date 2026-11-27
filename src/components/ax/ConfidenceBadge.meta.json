@@ -1,0 +1,37 @@
+{
+  "name": "ConfidenceBadge",
+  "importPath": "@/components/ax/ConfidenceBadge",
+  "props": [
+    {
+      "name": "score",
+      "type": "number (normalized 0..1; non-finite values are unknown)"
+    },
+    {
+      "name": "reason",
+      "type": "string"
+    },
+    {
+      "name": "signals",
+      "type": "string[] (optional)"
+    },
+    {
+      "name": "sourceLabel",
+      "type": "string (optional)"
+    },
+    {
+      "name": "label",
+      "type": "string (optional)"
+    }
+  ],
+  "tokensSourceFile": "src/tokens/tokens.json",
+  "tokens": [
+    "--color-feedback-error",
+    "--color-feedback-success",
+    "--color-feedback-warning",
+    "--font-weight-bold",
+    "--font-weight-medium",
+    "--radii-md",
+    "--space-component-md",
+    "--space-component-sm"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "name": "ToolCallTracker",
+  "importPath": "@/components/ax/ToolCallTracker",
+  "props": [
+    {
+      "name": "steps",
+      "type": "ToolCallStep[]"
+    },
+    {
+      "name": "isRunning",
+      "type": "boolean"
+    },
+    {
+      "name": "onAbort",
+      "type": "() => void (optional)"
+    },
+    {
+      "name": "skeletonLabel",
+      "type": "string (optional)"
+    },
+    {
+      "name": "onRunEndFocusRestore",
+      "type": "() => void (optional)"
+    }
+  ],
+  "tokensSourceFile": "src/tokens/tokens.json",
+  "tokens": [
+    "--color-feedback-error",
+    "--color-feedback-success",
+    "--color-feedback-warning",
+    "--font-weight-medium",
+    "--radii-md",
+    "--space-component-md",
+    "--space-component-sm"
+  ]
+}
