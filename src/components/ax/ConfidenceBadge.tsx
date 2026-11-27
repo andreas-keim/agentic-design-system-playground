@@ -65,7 +65,7 @@ const ZONE_CONFIG: Record<
     defaultLabel: "Geprüft",
     actionHint: "Hohe Konfidenz (> 90 %): Datensatz ist verifiziert, Übernahme mit einem Klick.",
     badgeClass:
-      "border-[var(--color-feedback-success)]/35 bg-[var(--color-feedback-success)]/10 text-[var(--color-feedback-success)] hover:bg-[var(--color-feedback-success)]/15",
+      "border-[var(--color-feedback-success)]/35 bg-[var(--color-feedback-success)]/5 text-[var(--color-feedback-success)] hover:bg-[var(--color-feedback-success)]/10",
     dotClass: "text-[var(--color-feedback-success)]",
     Icon: CheckCircle2,
   },

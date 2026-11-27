@@ -18,7 +18,7 @@ const buttonVariants = cva(
           "hover:bg-muted hover:text-foreground active:bg-muted/80 aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:
           "bg-destructive/10 text-[var(--color-text-destructive-default)] dark:text-destructive hover:bg-destructive/20 active:bg-destructive/30 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline active:opacity-80",
+        link: "text-primary dark:text-[var(--color-brand-copper)] underline-offset-4 hover:underline active:opacity-80",
       },
       // xs/sm/icon-xs/icon-sm clamp on `--radius-md` — that is shadcn's own Tailwind-derived
       // theme variable (calc(var(--radius) * 0.8)), NOT this project's `--radii-md` token.
